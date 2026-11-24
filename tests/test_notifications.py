@@ -165,3 +165,75 @@ class TestConfirmationEmailLinkSetting(TestCase):
             self.journal_one,
         ).processed_value
         self.assertIn("journal_url", setting_value)
+
+
+@override_settings(URL_CONFIG="domain")
+class TestClaimNotificationRecipients(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        helpers.create_press()
+        cls.journal_one, cls.journal_two = helpers.create_journals()
+        helpers.create_roles(["editor", "author"])
+        vae_plugin_settings.install()
+
+        cls.assigned_editor = helpers.create_editor(
+            cls.journal_one,
+            email="assigned-editor@example.com",
+        )
+        cls.other_editor = helpers.create_editor(
+            cls.journal_one,
+            email="other-editor@example.com",
+        )
+        cls.vae = helpers.create_user(
+            "vae-claimant@example.com",
+            journal=cls.journal_one,
+            is_active=True,
+        )
+        cls.article = helpers.create_article(
+            cls.journal_one,
+            title="Claimed Article",
+        )
+        cls.claim = models.EditorClaim.objects.create(
+            article=cls.article,
+            claimed_by=cls.vae,
+        )
+
+    def _recipients(self, notify):
+        request = mock.Mock()
+        request.journal = self.journal_one
+        request.user = self.vae
+        with mock.patch(
+            "plugins.vae_workflow.logic._send_email",
+        ) as send:
+            notify(request, self.claim)
+        return {call.args[2] for call in send.call_args_list}
+
+    def test_claim_emails_only_assigned_editor(self):
+        from review.models import EditorAssignment
+        EditorAssignment.objects.create(
+            article=self.article,
+            editor=self.assigned_editor,
+            editor_type="editor",
+        )
+        self.assertEqual(
+            self._recipients(logic.notify_claim),
+            {self.assigned_editor.email},
+        )
+
+    def test_withdrawn_emails_only_assigned_editor(self):
+        from review.models import EditorAssignment
+        EditorAssignment.objects.create(
+            article=self.article,
+            editor=self.assigned_editor,
+            editor_type="editor",
+        )
+        self.assertEqual(
+            self._recipients(logic.notify_withdrawn),
+            {self.assigned_editor.email},
+        )
+
+    def test_claim_emails_all_editors_when_none_assigned(self):
+        self.assertEqual(
+            self._recipients(logic.notify_claim),
+            {self.assigned_editor.email, self.other_editor.email},
+        )
