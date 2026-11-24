@@ -45,25 +45,32 @@ def _send_email(request, setting_name, to, claim):
     )
 
 
-def notify_claim(request, claim):
-    """Email journal editors when a VAE claims an article."""
+def claim_notification_recipients(claim):
+    """
+    Editors assigned to the claimed article, or every journal editor if
+    none is assigned yet.
+    """
     from core.models import Account
-    editors = Account.objects.filter(
-        accountrole__journal=request.journal,
+    assigned = Account.objects.filter(
+        editorassignment__article=claim.article,
+    ).exclude(pk=claim.claimed_by.pk).distinct()
+    if assigned.exists():
+        return assigned
+    return Account.objects.filter(
+        accountrole__journal=claim.article.journal,
         accountrole__role__slug='editor',
-    )
-    for editor in editors:
+    ).distinct()
+
+
+def notify_claim(request, claim):
+    """Email the article's editors when a VAE claims it."""
+    for editor in claim_notification_recipients(claim):
         _send_email(request, 'vae_claim_notification', editor.email, claim)
 
 
 def notify_withdrawn(request, claim):
-    """Email journal editors when a VAE withdraws their claim."""
-    from core.models import Account
-    editors = Account.objects.filter(
-        accountrole__journal=request.journal,
-        accountrole__role__slug='editor',
-    )
-    for editor in editors:
+    """Email the article's editors when a VAE withdraws their claim."""
+    for editor in claim_notification_recipients(claim):
         _send_email(request, 'vae_withdrawn_notification', editor.email, claim)
 
 

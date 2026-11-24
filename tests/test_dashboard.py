@@ -129,6 +129,35 @@ class TestUserDashboardCounts(TestCase):
         self.assertEqual(counts['available_to_claim'], 1)
         self.assertEqual(counts['my_pending'], 0)
 
+    def test_available_includes_released_article_in_review_stage(self):
+        article = helpers.create_article(
+            self.journal_one,
+            title="Revised Before Claiming",
+            stage="Under Review",
+        )
+        models.ArticlePoolAvailability.objects.create(
+            article=article,
+            available=True,
+        )
+        counts = views.user_dashboard_counts(self.vae_user, self.journal_one)
+        self.assertEqual(counts['available_to_claim'], 2)
+        self.assertIn(article, views.claimable_articles(self.journal_one))
+
+    def test_available_excludes_article_with_confirmed_claim(self):
+        other_vae = helpers.create_user(
+            "vae-other@example.com",
+            journal=self.journal_one,
+            is_active=True,
+        )
+        claim = models.EditorClaim.objects.create(
+            article=self.article_available,
+            claimed_by=other_vae,
+            status='confirmed',
+        )
+        counts = views.user_dashboard_counts(self.vae_user, self.journal_one)
+        self.assertEqual(counts['available_to_claim'], 0)
+        claim.delete()
+
 
 @override_settings(URL_CONFIG="domain")
 class TestUserInVaePoolTag(TestCase):

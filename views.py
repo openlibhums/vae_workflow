@@ -119,6 +119,25 @@ OVERVIEW_STAGE_LABELS = OrderedDict([
 ])
 
 
+def claimable_articles(journal):
+    """
+    Released to the pool, unclaimed and in a stage the article view
+    accepts claims in. Pre-review revisions can leave an article in a
+    review stage.
+    """
+    confirmed_article_ids = models.EditorClaim.objects.filter(
+        article__journal=journal,
+        status='confirmed',
+    ).values_list('article_id', flat=True)
+    return submission_models.Article.objects.filter(
+        journal=journal,
+        stage__in=VAE_VISIBLE_STAGES,
+        pool_availability__available=True,
+    ).exclude(
+        pk__in=confirmed_article_ids,
+    )
+
+
 def dashboard_counts(journal):
     """Counts used by the editor dashboard card."""
     articles = submission_models.Article.objects.filter(
@@ -127,7 +146,7 @@ def dashboard_counts(journal):
     ).select_related('pool_availability')
 
     awaiting = articles.exclude(pool_availability__available=True).count()
-    available = articles.filter(pool_availability__available=True).count()
+    available = claimable_articles(journal).count()
     confirmed = models.EditorClaim.objects.filter(
         article__journal=journal,
         status='confirmed',
@@ -142,11 +161,7 @@ def dashboard_counts(journal):
 
 def user_dashboard_counts(user, journal):
     """Counts for an individual VAE pool member's dashboard card."""
-    available = submission_models.Article.objects.filter(
-        journal=journal,
-        stage=plugin_settings.STAGE,
-        pool_availability__available=True,
-    ).exclude(
+    available = claimable_articles(journal).exclude(
         vae_claims__claimed_by=user,
         vae_claims__status__in=('pending', 'confirmed'),
     ).count()
@@ -200,7 +215,6 @@ def articles(request):
         pool_availability__available=True,
     )
     claiming_articles = articles_in_stage.filter(
-        stage=plugin_settings.STAGE,
         pool_availability__available=True,
     )
 
