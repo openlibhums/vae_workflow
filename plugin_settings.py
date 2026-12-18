@@ -9,7 +9,7 @@ VERSION = '0.1.1'
 SHORT_NAME = 'vae_workflow'
 DISPLAY_NAME = 'VAE Workflow'
 MANAGER_URL = 'vae_manager'
-JANEWAY_VERSION = '1.7.0'
+JANEWAY_VERSION = '1.9.0'
 
 IS_WORKFLOW_PLUGIN = True
 JUMP_URL = 'vae_article'
