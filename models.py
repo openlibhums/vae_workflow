@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from core.model_utils import AbstractSiteChild
+
 
 CLAIM_STATUS_CHOICES = (
     ('pending', 'Pending'),
@@ -11,8 +13,10 @@ CLAIM_STATUS_CHOICES = (
 )
 
 
-class VAEPoolMember(models.Model):
+class VAEPoolMember(AbstractSiteChild, models.Model):
     """Tracks which accounts are in the VAE pool for a given journal."""
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         'journal.Journal',
         on_delete=models.CASCADE,
@@ -123,7 +127,9 @@ LINK_TYPE_CHOICES = (
 )
 
 
-class ChecklistStep(models.Model):
+class ChecklistStep(AbstractSiteChild, models.Model):
+    SITE_LOOKUP_KEY = "journal"
+
     journal = models.ForeignKey(
         'journal.Journal',
         on_delete=models.CASCADE,
